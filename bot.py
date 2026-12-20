@@ -18,8 +18,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 API_ID = int(os.environ["API_ID"])
 API_HASH = os.environ["API_HASH"]
-SESSION = os.environ["SESSION_STRING"]
-SESSION_2 = os.environ.get("SESSION_STRING_2", "").strip()
+SESSION = os.environ["SESSION_STRING"].strip().strip('"').strip("'")
+print("SESSION length:", len(SESSION), "starts:", SESSION[:1], flush=True)
+SESSION_2 = os.environ.get("SESSION_STRING_2", "").strip().strip('"').strip("'")
 GEMINI_KEY = os.environ["GEMINI_API_KEY"].strip()
 GROQ_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
@@ -729,7 +730,11 @@ threading.Thread(
     daemon=True).start()
 
 client = TelegramClient(StringSession(SESSION), API_ID, API_HASH)
-client2 = TelegramClient(StringSession(SESSION_2), API_ID, API_HASH) if SESSION_2 else None
+try:
+    client2 = TelegramClient(StringSession(SESSION_2), API_ID, API_HASH) if SESSION_2 else None
+except Exception as e:
+    print("SESSION_STRING_2 invalid, running with account 1 only:", e, flush=True)
+    client2 = None
 
 # ---------------- saved settings ----------------
 
@@ -1051,13 +1056,17 @@ if client2:
 
 async def main():
     await client.start()
+    me = await client.get_me()
+    print("Account 1 logged in as:", me.first_name, flush=True)
     ok2 = False
     if client2:
         try:
             await client2.start()
+            me2 = await client2.get_me()
+            print("Account 2 logged in as:", me2.first_name, flush=True)
             ok2 = True
         except Exception as e:
-            print("account 2 failed to start:", e)
+            print("account 2 failed to start:", e, flush=True)
     for ld in loaders:
         try:
             await ld()
